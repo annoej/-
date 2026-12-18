@@ -19,7 +19,7 @@
 <canvas id="cv" width="720" height="620"></canvas><p id="waterStatus" aria-live="polite"></p><p id="measure">세포 양 끝을 클릭하여 길이를 측정하세요.</p>
 <div class="mic-panel" id="calibrationBox" hidden>
   <h3>1. 접안 눈금 한 칸의 실제 길이 구하기</h3>
-  <p>0점을 맞춘 뒤, 오른쪽에서 두 눈금이 다시 일치하는 지점까지의 칸 수를 읽으세요. 숫자는 칸 수입니다.</p>
+  <p>세포 표본 배경 위의 0점을 맞춘 뒤, 오른쪽에서 두 눈금이 다시 일치하는 지점까지의 칸 수를 읽으세요. 숫자는 칸 수입니다. 실제 현미경에서는 대물마이크로미터로 표본 대신 보정하지만, 이 모형은 비교를 위해 두 눈금을 표본 위에 겹쳐 표시합니다.</p>
   <div class="mic-grid">
     <div><label for="stageCount">대물 눈금 칸 수</label><input type="number" id="stageCount" min="1" max="100" step="1" placeholder="예: 5"></div>
     <div><label for="ocularCount">접안 눈금 칸 수</label><input type="number" id="ocularCount" min="1" max="100" step="1" placeholder="눈금 읽기"></div>
@@ -28,7 +28,7 @@
   <label for="calValue">계산한 접안 1칸의 실제 길이 (μm)</label>
   <input id="calValue" type="number" min="0.01" step="any" placeholder="계산값 입력">
   <button type="button" id="saveCal">보정값 확인 및 저장</button>
-  <button type="button" id="swapToSample" class="secondary" disabled>대물마이크로미터 제거 → 표본 관찰</button>
+  <button type="button" id="swapToSample" class="secondary" disabled>대물마이크로미터 제거 → 세포 크기 측정</button>
   <p id="calMessage" class="mic-status" aria-live="polite">두 눈금의 0점을 먼저 정렬하세요.</p>
 </div>
 <div class="mic-panel" id="cellMeasureBox" hidden>
@@ -60,14 +60,15 @@ function ruler(x,y,spacing,angle,side,color,maxDistance,labelsEvery=5,negative=f
  g.restore();
 }
 function drawStage(){
- g.fillStyle='#14252b';g.fillRect(0,0,720,620);
- g.save();clipScope();g.fillStyle='#faf7e9';g.fillRect(0,0,720,620);g.fillStyle='rgba(88,110,115,.07)';g.fillRect(0,276,720,48);
+ g.save();clipScope();
+ // Keep the specimen visible underneath the calibration scales.
+ g.fillStyle='rgba(255,255,250,.24)';g.fillRect(0,276,720,48);
+ g.shadowColor='rgba(255,255,250,.95)';g.shadowBlur=2;
  ruler(STAGE_ZERO,300,STAGE_UNIT*scale(),0,-1,'#20272a',560,scale()>=3?1:5);
  if(ocularOn)ruler(STAGE_ZERO+offset,300,OCULAR_SPACING,0,1,'#127b50',560,5);
  g.restore();
  g.fillStyle='#fff';g.font='bold 14px system-ui,sans-serif';g.textAlign='left';g.fillText('대물마이크로미터 · 1칸 = 10 μm',25,24);
  g.font='13px system-ui,sans-serif';g.fillText('총배율 '+mag()+'배',25,605);
- $('waterStatus').textContent='';
 }
 function drawReticle(){
  const p=pts[0]||{x:360,y:300};const q=pts[1];const ang=q?Math.atan2(q.y-p.y,q.x-p.x):0;
@@ -76,8 +77,8 @@ function drawReticle(){
  if(q){g.strokeStyle='#007e8a';g.lineWidth=1.4;g.setLineDash([4,4]);g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(q.x,q.y,4,0,Math.PI*2);g.stroke()}
  g.restore();
 }
-function drawSample(){let s=scale(),st=$('stain').value==='1',sol=$('solution').value;$('waterStatus').textContent=sol==='water'?'증류수 처리 후의 가상 관찰 시야 (충분한 시간이 지난 상태)':'';g.clearRect(0,0,720,620);g.fillStyle='#14252b';g.fillRect(0,0,720,620);g.save();g.beginPath();g.arc(360,300,285,0,Math.PI*2);g.clip();g.fillStyle=`hsl(45 25% ${55+Number($('light').value)*.43}%)`;g.fillRect(0,0,720,620);g.translate(360+ox,300+oy);g.scale(s,s);g.filter=`blur(${Math.abs(Number($('focus').value)-50)/10}px)`;if(kind()==='onion'){for(let j=-20;j<20;j++)for(let i=-20;i<20;i++){let x=i*180+(j%2)*65,y=j*65,w=180,h=65;if(Math.abs(x*s+ox)>500+180*s||Math.abs(y*s+oy)>400+65*s)continue;g.lineWidth=1.2;g.strokeStyle='#99866b';g.strokeRect(x,y,w,h);let d=sol==='hyper'?12:sol==='water'?0.5:sol==='hypo'?1:2;g.fillStyle=st?'#e5c88d88':'#e9e6d255';g.fillRect(x+d,y+d,w-2*d,h-2*d);g.strokeStyle=sol==='hyper'?'#98774d':'#b7a687';g.lineWidth=.6;g.strokeRect(x+d,y+d,w-2*d,h-2*d);ellipse(x+w*.22,y+h*.55,5,4,st?'#78533e':'#c8c4ae');}}else{for(let j=-65;j<65;j++)for(let i=-65;i<65;i++){let k=(j+65)*131+i+65,x=i*12+rand(k)*4,y=j*12+rand(k+40000)*4,r=3.8;if(Math.abs(x*s+ox)>370||Math.abs(y*s+oy)>320)continue;if((sol==='water'||sol==='hypo')&&rand(k+900)<(sol==='water'?.98:.35)){ellipse(x,y,4.5,4.5,'#edb4ae08','#d9aaa833');continue}if(sol==='hyper'){g.beginPath();for(let a=0;a<20;a++){let t=a*Math.PI/10,rr=a%2?2.8:3.8;g.lineTo(x+rr*Math.cos(t),y+rr*Math.sin(t))}g.closePath();g.fillStyle='#d57f83';g.fill();}else{ellipse(x,y,(sol==='hypo'||sol==='water')?4.5:r,(sol==='hypo'||sol==='water')?4.5:r,st?'#db9398':'#e7b5ad','#c98b87');if(sol==='normal')ellipse(x,y,1.8,1.8,'#f5d8cf');}if(k%47===0){ellipse(x+6,y+6,6,6,'#d7c9e8','#ad9ab9');for(let a=0;a<3;a++)ellipse(x+4+a*2,y+6+(a%2)*2,2,2.5,st?'#66468e':'#b9b0c1');}if(k%13===0)ellipse(x+6,y-3,1.1,.9,st?'#79548c':'#c3b4c1');}}g.restore();if(!ocularOn){g.strokeStyle='#fff';g.lineWidth=2;let bar=kind()==='onion'?50:20;g.beginPath();g.moveTo(270,565);g.lineTo(270+bar*s,565);g.stroke();g.fillStyle='#fff';g.font='14px sans-serif';g.fillText(bar+' μm',270,588);}if(pts.length&&!ocularOn){g.strokeStyle='#00a7b5';g.fillStyle='#00a7b5';for(let p of pts){g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill()}if(pts.length===2){g.beginPath();g.moveTo(pts[0].x,pts[0].y);g.lineTo(pts[1].x,pts[1].y);g.stroke()}}}
-function draw(){if(stageOn)drawStage();else{drawSample();if(ocularOn)drawReticle()}}
+function drawSample(){let s=scale(),st=$('stain').value==='1',sol=$('solution').value;$('waterStatus').textContent=sol==='water'?'증류수 처리 후의 가상 관찰 시야 (충분한 시간이 지난 상태)':'';g.clearRect(0,0,720,620);g.fillStyle='#14252b';g.fillRect(0,0,720,620);g.save();g.beginPath();g.arc(360,300,285,0,Math.PI*2);g.clip();g.fillStyle=`hsl(45 25% ${55+Number($('light').value)*.43}%)`;g.fillRect(0,0,720,620);g.translate(360+ox,300+oy);g.scale(s,s);g.filter=`blur(${Math.abs(Number($('focus').value)-50)/10}px)`;if(kind()==='onion'){for(let j=-20;j<20;j++)for(let i=-20;i<20;i++){let x=i*180+(j%2)*65,y=j*65,w=180,h=65;if(Math.abs(x*s+ox)>500+180*s||Math.abs(y*s+oy)>400+65*s)continue;g.lineWidth=1.2;g.strokeStyle='#99866b';g.strokeRect(x,y,w,h);let d=sol==='hyper'?12:sol==='water'?0.5:sol==='hypo'?1:2;g.fillStyle=st?'#e5c88d88':'#e9e6d255';g.fillRect(x+d,y+d,w-2*d,h-2*d);g.strokeStyle=sol==='hyper'?'#98774d':'#b7a687';g.lineWidth=.6;g.strokeRect(x+d,y+d,w-2*d,h-2*d);ellipse(x+w*.22,y+h*.55,5,4,st?'#78533e':'#c8c4ae');}}else{for(let j=-65;j<65;j++)for(let i=-65;i<65;i++){let k=(j+65)*131+i+65,x=i*12+rand(k)*4,y=j*12+rand(k+40000)*4,r=3.8;if(Math.abs(x*s+ox)>370||Math.abs(y*s+oy)>320)continue;if((sol==='water'||sol==='hypo')&&rand(k+900)<(sol==='water'?.98:.35)){ellipse(x,y,4.5,4.5,'#edb4ae08','#d9aaa833');continue}if(sol==='hyper'){g.beginPath();for(let a=0;a<20;a++){let t=a*Math.PI/10,rr=a%2?2.8:3.8;g.lineTo(x+rr*Math.cos(t),y+rr*Math.sin(t))}g.closePath();g.fillStyle='#d57f83';g.fill();}else{ellipse(x,y,(sol==='hypo'||sol==='water')?4.5:r,(sol==='hypo'||sol==='water')?4.5:r,st?'#db9398':'#e7b5ad','#c98b87');if(sol==='normal')ellipse(x,y,1.8,1.8,'#f5d8cf');}if(k%47===0){ellipse(x+6,y+6,6,6,'#d7c9e8','#ad9ab9');for(let a=0;a<3;a++)ellipse(x+4+a*2,y+6+(a%2)*2,2,2.5,st?'#66468e':'#b9b0c1');}if(k%13===0)ellipse(x+6,y-3,1.1,.9,st?'#79548c':'#c3b4c1');}}g.restore();if(!ocularOn&&!stageOn){g.strokeStyle='#fff';g.lineWidth=2;let bar=kind()==='onion'?50:20;g.beginPath();g.moveTo(270,565);g.lineTo(270+bar*s,565);g.stroke();g.fillStyle='#fff';g.font='14px sans-serif';g.fillText(bar+' μm',270,588);}if(pts.length&&!ocularOn){g.strokeStyle='#00a7b5';g.fillStyle='#00a7b5';for(let p of pts){g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill()}if(pts.length===2){g.beginPath();g.moveTo(pts[0].x,pts[0].y);g.lineTo(pts[1].x,pts[1].y);g.stroke()}}}
+function draw(){drawSample();if(stageOn)drawStage();else if(ocularOn)drawReticle()}
 function setMsg(id,msg,warning=false){const el=$(id);el.textContent=msg;el.classList.toggle('warn',warning)}
 function clear(){
  pts=[];dist=null;verifiedCount=null;verifiedUnit=null;
@@ -92,13 +93,13 @@ function refreshControls(){
  $('alignBox').hidden=!(stageOn&&ocularOn);$('calibrationBox').hidden=!(stageOn&&ocularOn);
  $('cellMeasureBox').hidden=stageOn||!ocularOn;
  $('swapToSample').disabled=unit()===null;
- for(const k of ['sample','stain','solution','focus','light','reset'])$(k).disabled=stageOn;
- $('micHelp').textContent=stageOn?(ocularOn?'두 눈금의 0을 맞추고 겹치는 눈금의 칸 수를 읽으세요.':'접안마이크로미터를 장착하여 두 눈금을 비교하세요.'):(ocularOn?'세포 양 끝을 클릭하여 접안 눈금을 맞춘 뒤 크기를 계산하세요.':'① 대물·접안마이크로미터를 모두 장착하여 눈금을 보정합니다.');
+ // The specimen remains visible and its observation controls remain usable in calibration mode.
+ $('micHelp').textContent=stageOn?(ocularOn?'세포 표본 위에 겹쳐 보이는 두 눈금의 0을 맞추고, 일치하는 눈금의 칸 수를 읽으세요.':'접안마이크로미터를 장착하여 두 눈금을 비교하세요.'):(ocularOn?'세포 양 끝을 클릭하여 접안 눈금을 맞춘 뒤 크기를 계산하세요.':'① 대물·접안마이크로미터를 모두 장착하여 눈금을 보정합니다.');
  setMsg('calStatus',mag()+'배 · '+(unit()===null?'보정되지 않음 (배율마다 다시 보정)':'보정 완료: 접안 1칸 = '+unit().toFixed(2)+' μm'),unit()===null);
  $('cellFormula').textContent='세포의 크기 = 접안 눈금 칸 수 × '+(unit()===null?'접안 1칸의 실제 길이':unit().toFixed(2)+' μm');
 }
 function toggleStage(on){stageOn=on;clear();refreshControls();draw()}
-function pan(x,y){if(stageOn)return;ox+=x*80;oy+=y*80;clear();draw()}
+function pan(x,y){ox+=x*80;oy+=y*80;clear();draw()}
 $('stageToggle').onclick=()=>toggleStage(!stageOn);
 $('ocularToggle').onclick=()=>{ocularOn=!ocularOn;clear();refreshControls();draw()};
 $('offset').oninput=()=>{offset=Number($('offset').value);setMsg('calMessage',offset===0?'0점 정렬 완료. 다시 일치하는 눈금을 읽으세요.':'두 0점이 일치하도록 이동하세요.',offset!==0);draw()};
@@ -142,7 +143,7 @@ for(const id of ['sample','mag','stain','solution','focus','light'])$(id).oninpu
 $('reset').onclick=()=>{ox=oy=0;clear();draw()};
 $('clear').onclick=()=>{clear();draw()};
 $('record').onclick=()=>{
- if(stageOn){setMsg('calMessage','표본을 올린 후 관찰 기록을 추가하세요.',true);return}
+ if(stageOn){setMsg('calMessage','대물마이크로미터를 제거한 후 관찰 기록을 추가하세요.',true);return}
  let r=['sample','mag','stain','solution'].map(id=>$(id).selectedOptions[0].textContent);
  r.push(verifiedCount===null?'':String(verifiedCount),verifiedUnit===null?'':verifiedUnit.toFixed(2),dist===null?'':dist.toFixed(2),$('note').value);records.push(r);
  let tr=$('rows').insertRow();r.forEach(v=>tr.insertCell().textContent=v);$('note').value='';
