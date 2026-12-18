@@ -1,2 +1,152 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>가상 현미경 | 세포 탐구</title><style>*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#edf3f5;color:#17313b;margin:0}header{background:#123b48;color:white;padding:24px}main{max-width:1100px;margin:auto;padding:20px;display:grid;grid-template-columns:300px 1fr;gap:18px}section{background:white;border-radius:14px;padding:18px}label{display:block;margin:12px 0 4px}select,input,button,textarea{font:inherit;max-width:100%;padding:8px}select,textarea{width:100%}button{background:#176c75;color:white;border:0;border-radius:6px;margin:5px 0;cursor:pointer}canvas{width:100%;height:auto;background:#14252b;border-radius:10px;touch-action:none}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #ddd;padding:6px}small{color:#52666c}@media(max-width:720px){main{grid-template-columns:1fr}}</style><header><h1>가상 현미경: 양파세포와 혈액</h1>생명과학실험 · 관찰하고, 비교하고, 근거로 설명하기</header><main><section><h2>현미경 조작</h2><label>표본</label><select id="sample"><option value="onion">양파 안쪽 표피</option><option value="blood">사람 혈액 도말</option><option value="A">미지 표본 A</option><option value="B">미지 표본 B</option></select><label>총배율</label><select id="mag"><option>100</option><option>200</option><option selected>400</option><option>1000</option></select><label>염색</label><select id="stain"><option value="0">염색 전</option><option value="1" selected>염색 후</option></select><label>용액 조건 (살아 있는 별도 표본 모형)</label><select id="solution"><option value="normal">기준 조건</option><option value="hypo">저장액 (묽은 용액)</option><option value="water">증류수 (0% NaCl)</option><option value="hyper">고장액</option></select><label>초점 조절</label><input id="focus" type="range" min="0" max="100" value="50"><label>조명</label><input id="light" type="range" min="20" max="100" value="80"><p><small>혈액 1000배는 실제로 유침 대물렌즈를 사용합니다. 용액 변화는 고정 도말 표본이 아닌 별도 생세포 모형입니다. 증류수는 0% NaCl 조건이며, 용혈 비율은 교육용 예시입니다.</small></p><button id="reset">시야 중앙으로</button><button id="clear">측정 초기화</button><p>시야 이동: 방향 버튼</p><div><button onclick="pan(0,-1)">↑</button> <button onclick="pan(-1,0)">←</button> <button onclick="pan(1,0)">→</button> <button onclick="pan(0,1)">↓</button></div></section><section><h2>관찰 시야</h2><canvas id="cv" width="720" height="620"></canvas><p id="waterStatus" aria-live="polite"></p><p id="measure">세포 양 끝을 클릭하여 길이를 측정하세요.</p><small>교육용 합성 모형이며 실제 현미경 사진이 아닙니다. 양파 안쪽 표피에는 일반적으로 엽록체가 관찰되지 않습니다. 혈구 분포는 학습을 위해 백혈구를 강조했습니다.</small><label>관찰 기록</label><textarea id="note" rows="3" placeholder="구조, 변화, 판단 근거를 기록하세요."></textarea><button id="record">현재 조건과 기록 추가</button> <button id="export">기록 CSV 저장</button><div style="overflow:auto"><table><thead><tr><th>표본</th><th>배율</th><th>염색</th><th>용액</th><th>길이(μm)</th><th>관찰</th></tr></thead><tbody id="rows"></tbody></table></div></section></main><script>
-const $=id=>document.getElementById(id),c=$('cv'),g=c.getContext('2d');let ox=0,oy=0,pts=[],dist=null,records=[];const kind=()=>['onion','B'].includes($('sample').value)?'onion':'blood',scale=()=>Number($('mag').value)/100*0.8;function rand(i){let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}function ellipse(x,y,a,b,fill,stroke){g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=.5;g.stroke()}}function draw(){let s=scale(),st=$('stain').value==='1',sol=$('solution').value;$('waterStatus').textContent=sol==='water'?'증류수 처리 후의 가상 관찰 시야 (충분한 시간이 지난 상태)':'';g.clearRect(0,0,720,620);g.fillStyle='#14252b';g.fillRect(0,0,720,620);g.save();g.beginPath();g.arc(360,300,285,0,Math.PI*2);g.clip();g.fillStyle=`hsl(45 25% ${55+Number($('light').value)*.43}%)`;g.fillRect(0,0,720,620);g.translate(360+ox,300+oy);g.scale(s,s);g.filter=`blur(${Math.abs(Number($('focus').value)-50)/10}px)`;if(kind()==='onion'){for(let j=-20;j<20;j++)for(let i=-20;i<20;i++){let x=i*180+(j%2)*65,y=j*65,w=180,h=65;if(Math.abs(x*s+ox)>500+180*s||Math.abs(y*s+oy)>400+65*s)continue;g.lineWidth=1.2;g.strokeStyle='#99866b';g.strokeRect(x,y,w,h);let d=sol==='hyper'?12:sol==='water'?0.5:sol==='hypo'?1:2;g.fillStyle=st?'#e5c88d88':'#e9e6d255';g.fillRect(x+d,y+d,w-2*d,h-2*d);g.strokeStyle=sol==='hyper'?'#98774d':'#b7a687';g.lineWidth=.6;g.strokeRect(x+d,y+d,w-2*d,h-2*d);ellipse(x+w*.22,y+h*.55,5,4,st?'#78533e':'#c8c4ae');}}else{for(let j=-65;j<65;j++)for(let i=-65;i<65;i++){let k=(j+65)*131+i+65,x=i*12+rand(k)*4,y=j*12+rand(k+40000)*4,r=3.8;if(Math.abs(x*s+ox)>370||Math.abs(y*s+oy)>320)continue;if((sol==='water'||sol==='hypo')&&rand(k+900)<(sol==='water'?.98:.35)){ellipse(x,y,4.5,4.5,'#edb4ae08','#d9aaa833');continue}if(sol==='hyper'){g.beginPath();for(let a=0;a<20;a++){let t=a*Math.PI/10,rr=a%2?2.8:3.8;g.lineTo(x+rr*Math.cos(t),y+rr*Math.sin(t))}g.closePath();g.fillStyle='#d57f83';g.fill();}else{ellipse(x,y,(sol==='hypo'||sol==='water')?4.5:r,(sol==='hypo'||sol==='water')?4.5:r,st?'#db9398':'#e7b5ad','#c98b87');if(sol==='normal')ellipse(x,y,1.8,1.8,'#f5d8cf');}if(k%47===0){ellipse(x+6,y+6,6,6,'#d7c9e8','#ad9ab9');for(let a=0;a<3;a++)ellipse(x+4+a*2,y+6+(a%2)*2,2,2.5,st?'#66468e':'#b9b0c1');}if(k%13===0)ellipse(x+6,y-3,1.1,.9,st?'#79548c':'#c3b4c1');}}g.restore();g.strokeStyle='#fff';g.lineWidth=2;let bar=kind()==='onion'?50:20;g.beginPath();g.moveTo(270,565);g.lineTo(270+bar*s,565);g.stroke();g.fillStyle='#fff';g.font='14px sans-serif';g.fillText(bar+' μm',270,588);if(pts.length){g.strokeStyle='#00a7b5';g.fillStyle='#00a7b5';for(let p of pts){g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill()}if(pts.length===2){g.beginPath();g.moveTo(pts[0].x,pts[0].y);g.lineTo(pts[1].x,pts[1].y);g.stroke()}}}function clear(){pts=[];dist=null;$('measure').textContent='세포 양 끝을 클릭하여 길이를 측정하세요.'}function pan(x,y){ox+=x*80;oy+=y*80;clear();draw()}c.onclick=e=>{let b=c.getBoundingClientRect(),p={x:(e.clientX-b.left)*720/b.width,y:(e.clientY-b.top)*620/b.height};if(Math.hypot(p.x-360,p.y-300)>285)return;if(pts.length===2)clear();pts.push(p);if(pts.length===2){dist=Math.hypot(pts[0].x-p.x,pts[0].y-p.y)/scale();$('measure').textContent='측정 길이: '+dist.toFixed(1)+' μm'}draw()};for(let id of ['sample','mag','stain','solution','focus','light'])$(id).oninput=()=>{if(id==='sample'||id==='mag'){ox=oy=0}clear();draw()};$('reset').onclick=()=>{ox=oy=0;clear();draw()};$('clear').onclick=()=>{clear();draw()};$('record').onclick=()=>{let r=['sample','mag','stain','solution'].map(id=>$(id).selectedOptions[0].textContent);r.push(dist===null?'':dist.toFixed(1),$('note').value);records.push(r);let tr=$('rows').insertRow();r.forEach(v=>tr.insertCell().textContent=v);$('note').value=''};$('export').onclick=()=>{let q=v=>'"'+String(v).replace(/"/g,'""')+'"';let csv='\ufeff'+[['표본','배율','염색','용액','길이(μm)','관찰'],...records].map(r=>r.map(q).join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='cell_observations.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};draw();</script></html>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>가상 현미경 | 세포 탐구</title><style>*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#edf3f5;color:#17313b;margin:0}header{background:#123b48;color:white;padding:24px}main{max-width:1100px;margin:auto;padding:20px;display:grid;grid-template-columns:300px 1fr;gap:18px}section{background:white;border-radius:14px;padding:18px}label{display:block;margin:12px 0 4px}select,input,button,textarea{font:inherit;max-width:100%;padding:8px}select,textarea{width:100%}button{background:#176c75;color:white;border:0;border-radius:6px;margin:5px 0;cursor:pointer}canvas{width:100%;height:auto;background:#14252b;border-radius:10px;touch-action:none}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #ddd;padding:6px}small{color:#52666c}@media(max-width:720px){main{grid-template-columns:1fr}}
+.mic-panel{border:1px solid #c2d9dc;background:#f4faf9;border-radius:12px;padding:14px;margin:12px 0}.mic-panel h3{font-size:17px;margin:0 0 8px;color:#124e57}.mic-panel p{margin:8px 0;font-size:14px;line-height:1.5}.mic-buttons{display:flex;flex-wrap:wrap;gap:6px}.mic-buttons button{flex:1;min-width:125px}.mic-buttons button[aria-pressed="true"]{background:#123b48;box-shadow:0 0 0 2px #65b4a6}.mic-panel label{font-size:14px;font-weight:650}.mic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mic-grid input,.mic-panel input[type=number],.mic-panel input[type=range]{width:100%}.mic-status{border-left:3px solid #298d7d;padding:6px 10px;background:#fff;border-radius:4px;color:#214b50}.mic-panel .warn{border-left-color:#db8c4c;color:#8c4a16}.mic-panel [hidden]{display:none!important}.mic-panel button:disabled{opacity:.45;cursor:not-allowed}.mic-panel button.secondary{background:#e0eff0;color:#184d54}.mic-panel small{display:block;line-height:1.5}.ruler-key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin:6px 0}.ruler-key b:first-child{color:#17704f}.ruler-key b:last-child{color:#242d33}#cv{display:block}#measure{font-weight:650;color:#18515c}#micHelp{font-size:14px;margin:8px 0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f5b44d;outline-offset:2px}
+</style><header><h1>가상 현미경: 양파세포와 혈액</h1>생명과학실험 · 관찰하고, 비교하고, 근거로 설명하기</header><main><section><h2>현미경 조작</h2><label>표본</label><select id="sample"><option value="onion">양파 안쪽 표피</option><option value="blood">사람 혈액 도말</option><option value="A">미지 표본 A</option><option value="B">미지 표본 B</option></select><label>총배율</label><select id="mag"><option>100</option><option>200</option><option selected>400</option><option>1000</option></select><label>염색</label><select id="stain"><option value="0">염색 전</option><option value="1" selected>염색 후</option></select><label>용액 조건 (살아 있는 별도 표본 모형)</label><select id="solution"><option value="normal">기준 조건</option><option value="hypo">저장액 (묽은 용액)</option><option value="water">증류수 (0% NaCl)</option><option value="hyper">고장액</option></select><label>초점 조절</label><input id="focus" type="range" min="0" max="100" value="50"><label>조명</label><input id="light" type="range" min="20" max="100" value="80"><p><small>혈액 1000배는 실제로 유침 대물렌즈를 사용합니다. 용액 변화는 고정 도말 표본이 아닌 별도 생세포 모형입니다. 증류수는 0% NaCl 조건이며, 용혈 비율은 교육용 예시입니다.</small></p><button id="reset">시야 중앙으로</button><button id="clear">측정 초기화</button><p>시야 이동: 방향 버튼</p><div><button onclick="pan(0,-1)">↑</button> <button onclick="pan(-1,0)">←</button> <button onclick="pan(1,0)">→</button> <button onclick="pan(0,1)">↓</button></div></section><section><h2>관찰 시야</h2>
+<div class="mic-panel" id="micPanel">
+  <h3>마이크로미터로 세포 크기 측정</h3>
+  <div class="mic-buttons">
+    <button type="button" id="stageToggle" aria-pressed="false">대물마이크로미터 장착</button>
+    <button type="button" id="ocularToggle" aria-pressed="false">접안마이크로미터 장착</button>
+  </div>
+  <p id="micHelp">① 대물·접안마이크로미터를 모두 장착하여 눈금을 보정합니다. ② 대물마이크로미터를 제거하고 세포를 측정합니다.</p>
+  <div class="ruler-key"><b>초록색 ━ 접안 눈금</b><b>검은색 ━ 대물 눈금 (1칸 = 10 μm)</b></div>
+  <p id="calStatus" class="mic-status" aria-live="polite"></p>
+  <div id="alignBox" hidden>
+    <label for="offset">접안 눈금 좌우 이동 · 두 0점 맞추기</label>
+    <input id="offset" type="range" min="-70" max="70" step="1" value="23">
+    <small>눈금이 어긋나 있다면 슬라이더 또는 방향키로 접안 눈금을 이동하세요.</small>
+  </div>
+</div>
+<canvas id="cv" width="720" height="620"></canvas><p id="waterStatus" aria-live="polite"></p><p id="measure">세포 양 끝을 클릭하여 길이를 측정하세요.</p>
+<div class="mic-panel" id="calibrationBox" hidden>
+  <h3>1. 접안 눈금 한 칸의 실제 길이 구하기</h3>
+  <p>0점을 맞춘 뒤, 오른쪽에서 두 눈금이 다시 일치하는 지점까지의 칸 수를 읽으세요. 숫자는 칸 수입니다.</p>
+  <div class="mic-grid">
+    <div><label for="stageCount">대물 눈금 칸 수</label><input type="number" id="stageCount" min="1" max="100" step="1" placeholder="예: 5"></div>
+    <div><label for="ocularCount">접안 눈금 칸 수</label><input type="number" id="ocularCount" min="1" max="100" step="1" placeholder="눈금 읽기"></div>
+  </div>
+  <p>접안 1칸의 실제 길이 = (대물 눈금 칸 수 × 10 μm) ÷ 접안 눈금 칸 수</p>
+  <label for="calValue">계산한 접안 1칸의 실제 길이 (μm)</label>
+  <input id="calValue" type="number" min="0.01" step="any" placeholder="계산값 입력">
+  <button type="button" id="saveCal">보정값 확인 및 저장</button>
+  <button type="button" id="swapToSample" class="secondary" disabled>대물마이크로미터 제거 → 표본 관찰</button>
+  <p id="calMessage" class="mic-status" aria-live="polite">두 눈금의 0점을 먼저 정렬하세요.</p>
+</div>
+<div class="mic-panel" id="cellMeasureBox" hidden>
+  <h3>2. 세포 하나의 크기 측정</h3>
+  <p>시야에서 세포의 한쪽 경계를 클릭해 접안 0점을 놓고, 반대쪽 경계를 클릭해 방향을 맞춥니다. 초록색 눈금에서 칸 수를 읽으세요.</p>
+  <div class="mic-grid">
+    <div><label for="cellCount">세포가 차지하는 접안 눈금 칸 수</label><input id="cellCount" type="number" min="0.1" step="any" placeholder="소수도 입력 가능"></div>
+    <div><label for="cellLength">계산한 세포 길이 (μm)</label><input id="cellLength" type="number" min="0.01" step="any" placeholder="계산값 입력"></div>
+  </div>
+  <p id="cellFormula">세포의 크기 = 접안 눈금 칸 수 × 접안 1칸의 실제 길이</p>
+  <button id="verifyCell" type="button">측정값 확인</button>
+  <button id="readAssist" type="button" class="secondary">눈금 읽기 도움</button>
+  <p id="cellMessage" class="mic-status" aria-live="polite">보정 후 세포 양 끝을 선택하세요.</p>
+</div><small>교육용 합성 모형이며 실제 현미경 사진이 아닙니다. 양파 안쪽 표피에는 일반적으로 엽록체가 관찰되지 않습니다. 혈구 분포는 학습을 위해 백혈구를 강조했습니다.</small><label>관찰 기록</label><textarea id="note" rows="3" placeholder="구조, 변화, 판단 근거를 기록하세요."></textarea><button id="record">현재 조건과 기록 추가</button> <button id="export">기록 CSV 저장</button><div style="overflow:auto"><table><thead><tr><th>표본</th><th>배율</th><th>염색</th><th>용액</th><th>접안 칸 수</th><th>접안 1칸(μm)</th><th>길이(μm)</th><th>관찰</th></tr></thead><tbody id="rows"></tbody></table></div></section></main><script>
+const $=id=>document.getElementById(id),c=$('cv'),g=c.getContext('2d');let ox=0,oy=0,pts=[],dist=null,records=[];const kind=()=>['onion','B'].includes($('sample').value)?'onion':'blood',scale=()=>Number($('mag').value)/100*0.8;function rand(i){let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}function ellipse(x,y,a,b,fill,stroke){g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=.5;g.stroke()}}
+const OCULAR_SPACING=16, STAGE_UNIT=10, STAGE_ZERO=112;
+let stageOn=false,ocularOn=false,offset=23,calibrations={},verifiedCount=null,verifiedUnit=null;
+const mag=()=>String($('mag').value), unit=()=>calibrations[mag()]??null, expectedUnit=()=>OCULAR_SPACING/scale();
+function clipScope(){g.beginPath();g.arc(360,300,285,0,Math.PI*2);g.clip()}
+function ruler(x,y,spacing,angle,side,color,maxDistance,labelsEvery=5,negative=false){
+ g.save();g.translate(x,y);g.rotate(angle);g.strokeStyle=color;g.fillStyle=color;g.lineWidth=1.1;
+ g.beginPath();g.moveTo(negative?-maxDistance:0,0);g.lineTo(maxDistance,0);g.stroke();
+ const max=Math.ceil(maxDistance/spacing),min=negative?-max:0;
+ for(let i=min;i<=max;i++){
+   const major=i%5===0, length=major?19:9, pos=i*spacing;
+   g.beginPath();g.moveTo(pos,0);g.lineTo(pos,side*length);g.stroke();
+   if(i%labelsEvery===0){g.save();g.translate(pos,side*27);g.rotate(-angle);g.font='bold 11px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(249,252,242,.9)';g.fillRect(-10,-7,20,14);g.fillStyle=color;g.fillText(String(i),0,0);g.restore()}
+ }
+ g.restore();
+}
+function drawStage(){
+ g.fillStyle='#14252b';g.fillRect(0,0,720,620);
+ g.save();clipScope();g.fillStyle='#faf7e9';g.fillRect(0,0,720,620);g.fillStyle='rgba(88,110,115,.07)';g.fillRect(0,276,720,48);
+ ruler(STAGE_ZERO,300,STAGE_UNIT*scale(),0,-1,'#20272a',560,scale()>=3?1:5);
+ if(ocularOn)ruler(STAGE_ZERO+offset,300,OCULAR_SPACING,0,1,'#127b50',560,5);
+ g.restore();
+ g.fillStyle='#fff';g.font='bold 14px system-ui,sans-serif';g.textAlign='left';g.fillText('대물마이크로미터 · 1칸 = 10 μm',25,24);
+ g.font='13px system-ui,sans-serif';g.fillText('총배율 '+mag()+'배',25,605);
+ $('waterStatus').textContent='';
+}
+function drawReticle(){
+ const p=pts[0]||{x:360,y:300};const q=pts[1];const ang=q?Math.atan2(q.y-p.y,q.x-p.x):0;
+ g.save();clipScope();ruler(p.x,p.y,OCULAR_SPACING,ang,1,'#107a50',570,5);
+ g.fillStyle='#0c7950';g.beginPath();g.arc(p.x,p.y,3.7,0,Math.PI*2);g.fill();
+ if(q){g.strokeStyle='#007e8a';g.lineWidth=1.4;g.setLineDash([4,4]);g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(q.x,q.y,4,0,Math.PI*2);g.stroke()}
+ g.restore();
+}
+function drawSample(){let s=scale(),st=$('stain').value==='1',sol=$('solution').value;$('waterStatus').textContent=sol==='water'?'증류수 처리 후의 가상 관찰 시야 (충분한 시간이 지난 상태)':'';g.clearRect(0,0,720,620);g.fillStyle='#14252b';g.fillRect(0,0,720,620);g.save();g.beginPath();g.arc(360,300,285,0,Math.PI*2);g.clip();g.fillStyle=`hsl(45 25% ${55+Number($('light').value)*.43}%)`;g.fillRect(0,0,720,620);g.translate(360+ox,300+oy);g.scale(s,s);g.filter=`blur(${Math.abs(Number($('focus').value)-50)/10}px)`;if(kind()==='onion'){for(let j=-20;j<20;j++)for(let i=-20;i<20;i++){let x=i*180+(j%2)*65,y=j*65,w=180,h=65;if(Math.abs(x*s+ox)>500+180*s||Math.abs(y*s+oy)>400+65*s)continue;g.lineWidth=1.2;g.strokeStyle='#99866b';g.strokeRect(x,y,w,h);let d=sol==='hyper'?12:sol==='water'?0.5:sol==='hypo'?1:2;g.fillStyle=st?'#e5c88d88':'#e9e6d255';g.fillRect(x+d,y+d,w-2*d,h-2*d);g.strokeStyle=sol==='hyper'?'#98774d':'#b7a687';g.lineWidth=.6;g.strokeRect(x+d,y+d,w-2*d,h-2*d);ellipse(x+w*.22,y+h*.55,5,4,st?'#78533e':'#c8c4ae');}}else{for(let j=-65;j<65;j++)for(let i=-65;i<65;i++){let k=(j+65)*131+i+65,x=i*12+rand(k)*4,y=j*12+rand(k+40000)*4,r=3.8;if(Math.abs(x*s+ox)>370||Math.abs(y*s+oy)>320)continue;if((sol==='water'||sol==='hypo')&&rand(k+900)<(sol==='water'?.98:.35)){ellipse(x,y,4.5,4.5,'#edb4ae08','#d9aaa833');continue}if(sol==='hyper'){g.beginPath();for(let a=0;a<20;a++){let t=a*Math.PI/10,rr=a%2?2.8:3.8;g.lineTo(x+rr*Math.cos(t),y+rr*Math.sin(t))}g.closePath();g.fillStyle='#d57f83';g.fill();}else{ellipse(x,y,(sol==='hypo'||sol==='water')?4.5:r,(sol==='hypo'||sol==='water')?4.5:r,st?'#db9398':'#e7b5ad','#c98b87');if(sol==='normal')ellipse(x,y,1.8,1.8,'#f5d8cf');}if(k%47===0){ellipse(x+6,y+6,6,6,'#d7c9e8','#ad9ab9');for(let a=0;a<3;a++)ellipse(x+4+a*2,y+6+(a%2)*2,2,2.5,st?'#66468e':'#b9b0c1');}if(k%13===0)ellipse(x+6,y-3,1.1,.9,st?'#79548c':'#c3b4c1');}}g.restore();if(!ocularOn){g.strokeStyle='#fff';g.lineWidth=2;let bar=kind()==='onion'?50:20;g.beginPath();g.moveTo(270,565);g.lineTo(270+bar*s,565);g.stroke();g.fillStyle='#fff';g.font='14px sans-serif';g.fillText(bar+' μm',270,588);}if(pts.length&&!ocularOn){g.strokeStyle='#00a7b5';g.fillStyle='#00a7b5';for(let p of pts){g.beginPath();g.arc(p.x,p.y,4,0,7);g.fill()}if(pts.length===2){g.beginPath();g.moveTo(pts[0].x,pts[0].y);g.lineTo(pts[1].x,pts[1].y);g.stroke()}}}
+function draw(){if(stageOn)drawStage();else{drawSample();if(ocularOn)drawReticle()}}
+function setMsg(id,msg,warning=false){const el=$(id);el.textContent=msg;el.classList.toggle('warn',warning)}
+function clear(){
+ pts=[];dist=null;verifiedCount=null;verifiedUnit=null;
+ $('cellCount').value='';$('cellLength').value='';
+ $('measure').textContent=stageOn?'대물 눈금과 접안 눈금을 비교하세요.':ocularOn?'세포의 양쪽 경계를 순서대로 클릭하세요.':'세포 양 끝을 클릭하여 길이를 측정하세요.';
+ setMsg('cellMessage','보정 후 세포 양 끝을 선택하세요.');
+}
+function refreshControls(){
+ $('stageToggle').textContent=stageOn?'대물마이크로미터 제거':'대물마이크로미터 장착';
+ $('ocularToggle').textContent=ocularOn?'접안마이크로미터 제거':'접안마이크로미터 장착';
+ $('stageToggle').setAttribute('aria-pressed',stageOn);$('ocularToggle').setAttribute('aria-pressed',ocularOn);
+ $('alignBox').hidden=!(stageOn&&ocularOn);$('calibrationBox').hidden=!(stageOn&&ocularOn);
+ $('cellMeasureBox').hidden=stageOn||!ocularOn;
+ $('swapToSample').disabled=unit()===null;
+ for(const k of ['sample','stain','solution','focus','light','reset'])$(k).disabled=stageOn;
+ $('micHelp').textContent=stageOn?(ocularOn?'두 눈금의 0을 맞추고 겹치는 눈금의 칸 수를 읽으세요.':'접안마이크로미터를 장착하여 두 눈금을 비교하세요.'):(ocularOn?'세포 양 끝을 클릭하여 접안 눈금을 맞춘 뒤 크기를 계산하세요.':'① 대물·접안마이크로미터를 모두 장착하여 눈금을 보정합니다.');
+ setMsg('calStatus',mag()+'배 · '+(unit()===null?'보정되지 않음 (배율마다 다시 보정)':'보정 완료: 접안 1칸 = '+unit().toFixed(2)+' μm'),unit()===null);
+ $('cellFormula').textContent='세포의 크기 = 접안 눈금 칸 수 × '+(unit()===null?'접안 1칸의 실제 길이':unit().toFixed(2)+' μm');
+}
+function toggleStage(on){stageOn=on;clear();refreshControls();draw()}
+function pan(x,y){if(stageOn)return;ox+=x*80;oy+=y*80;clear();draw()}
+$('stageToggle').onclick=()=>toggleStage(!stageOn);
+$('ocularToggle').onclick=()=>{ocularOn=!ocularOn;clear();refreshControls();draw()};
+$('offset').oninput=()=>{offset=Number($('offset').value);setMsg('calMessage',offset===0?'0점 정렬 완료. 다시 일치하는 눈금을 읽으세요.':'두 0점이 일치하도록 이동하세요.',offset!==0);draw()};
+$('saveCal').onclick=()=>{
+ const a=Number($('stageCount').value),b=Number($('ocularCount').value),v=Number($('calValue').value);
+ if(offset!==0){setMsg('calMessage','먼저 두 눈금의 0점을 맞추세요.',true);return}
+ if(!Number.isInteger(a)||!Number.isInteger(b)||a<=0||b<=0||a*STAGE_UNIT*scale()>524||b*OCULAR_SPACING>524){setMsg('calMessage','시야 안에 보이는 양의 정수 칸 수를 입력하세요.',true);return}
+ if(Math.abs(a*STAGE_UNIT*scale()-b*OCULAR_SPACING)>0.01){setMsg('calMessage','두 눈금이 다시 일치하는 지점의 칸 수를 확인하세요.',true);return}
+ const result=a*STAGE_UNIT/b;
+ if(!Number.isFinite(v)||v<=0||Math.abs(v-result)>0.01){setMsg('calMessage','계산식을 다시 확인하세요.',true);return}
+ calibrations[mag()]=result;setMsg('calMessage','보정 성공! '+mag()+'배에서 접안 1칸 = '+result.toFixed(2)+' μm입니다.');
+ refreshControls();
+};
+$('swapToSample').onclick=()=>{if(unit()!==null)toggleStage(false)};
+c.onclick=e=>{
+ if(stageOn)return;
+ let b=c.getBoundingClientRect(),p={x:(e.clientX-b.left)*720/b.width,y:(e.clientY-b.top)*620/b.height};
+ if(Math.hypot(p.x-360,p.y-300)>285)return;
+ if(pts.length===2)clear();
+ pts.push(p);
+ if(pts.length===2){
+  if(ocularOn){$('measure').textContent='초록색 접안 눈금으로 칸 수를 읽고 아래에서 계산하세요.';setMsg('cellMessage',unit()===null?'현재 배율의 접안 눈금을 먼저 보정하세요.':'눈금 칸 수와 계산값을 입력한 후 확인하세요.',unit()===null)}
+  else{dist=Math.hypot(pts[0].x-p.x,pts[0].y-p.y)/scale();$('measure').textContent='측정 길이: '+dist.toFixed(1)+' μm'}
+ }
+ draw()
+};
+function actualCount(){return pts.length===2?Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)/OCULAR_SPACING:null}
+$('readAssist').onclick=()=>{const n=actualCount();if(n===null){setMsg('cellMessage','먼저 세포 양 끝을 클릭하세요.',true);return} $('cellCount').value=n.toFixed(1);setMsg('cellMessage','접안 눈금 판독 도움: '+n.toFixed(1)+'칸. 직접 길이를 계산해 보세요.')};
+$('verifyCell').onclick=()=>{
+ dist=null;verifiedCount=verifiedUnit=null;
+ if(unit()===null){setMsg('cellMessage','현재 배율에서 먼저 보정하세요.',true);return}
+ const real=actualCount(),n=Number($('cellCount').value),v=Number($('cellLength').value);
+ if(real===null||real<0.05){setMsg('cellMessage','서로 다른 세포 경계 두 지점을 클릭하세요.',true);return}
+ if(!Number.isFinite(n)||n<=0||Math.abs(n-real)>0.25){setMsg('cellMessage','접안 눈금의 칸 수를 다시 읽으세요. 눈금 읽기 도움을 사용할 수 있습니다.',true);return}
+ if(!Number.isFinite(v)||v<=0||Math.abs(v-n*unit())>Math.max(0.06,0.005*n*unit())){setMsg('cellMessage','입력한 칸 수 × 접안 1칸의 실제 길이로 다시 계산하세요.',true);return}
+ dist=n*unit();verifiedCount=n;verifiedUnit=unit();setMsg('cellMessage','측정 성공: '+n+'칸 × '+unit().toFixed(2)+' μm = '+dist.toFixed(2)+' μm');
+ $('measure').textContent='세포 크기: '+dist.toFixed(2)+' μm (접안 눈금 측정)';
+};
+for(const id of ['cellCount','cellLength'])$(id).oninput=()=>{dist=null;verifiedCount=verifiedUnit=null};
+for(const id of ['sample','mag','stain','solution','focus','light'])$(id).oninput=()=>{if(id==='sample'||id==='mag'){ox=oy=0}if(id==='mag'){for(const k of ['stageCount','ocularCount','calValue'])$(k).value='';setMsg('calMessage','현재 배율에서 눈금을 확인하세요.')}clear();refreshControls();draw()};
+$('reset').onclick=()=>{ox=oy=0;clear();draw()};
+$('clear').onclick=()=>{clear();draw()};
+$('record').onclick=()=>{
+ if(stageOn){setMsg('calMessage','표본을 올린 후 관찰 기록을 추가하세요.',true);return}
+ let r=['sample','mag','stain','solution'].map(id=>$(id).selectedOptions[0].textContent);
+ r.push(verifiedCount===null?'':String(verifiedCount),verifiedUnit===null?'':verifiedUnit.toFixed(2),dist===null?'':dist.toFixed(2),$('note').value);records.push(r);
+ let tr=$('rows').insertRow();r.forEach(v=>tr.insertCell().textContent=v);$('note').value='';
+};
+$('export').onclick=()=>{let q=v=>'"'+String(v).replace(/"/g,'""')+'"';let csv='﻿'+[['표본','배율','염색','용액','접안 칸 수','접안 1칸(μm)','길이(μm)','관찰'],...records].map(r=>r.map(q).join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='cell_observations.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+refreshControls();draw();
+</script></html>
