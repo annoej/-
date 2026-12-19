@@ -4,11 +4,14 @@ let lastPayload='', submissionId='';
 function cloudSave(){
  const status=$('cloudStatus');
  if(!$('consent').checked||!$('student').value.trim()||!$('name').value.trim()||!records.length){status.textContent='학번, 이름, 측정 기록 및 제출 확인을 입력하세요.';return;}
- if(typeof google==='undefined'||!google.script||!google.script.run){status.textContent='Apps Script 웹앱 주소에서 실행해야 시트에 저장됩니다. 현재는 CSV 저장을 이용하세요.';return;}
+ if(records.length>500){status.textContent='측정 기록은 최대 500개까지 제출할 수 있습니다.';return;}
  const p={student:$('student').value.trim(),name:$('name').value.trim(),records:records.map(r=>r.slice()),hypothesis:$('hypothesis').value,notes:$('notes').value,limits:$('limits').value,followup:$('followup').value};
  const snapshot=JSON.stringify(p);if(snapshot!==lastPayload){submissionId=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);lastPayload=snapshot;}p.id=submissionId;
- $('submitReport').disabled=true;status.textContent='저장 중…';
- google.script.run.withSuccessHandler(r=>{$('submitReport').disabled=false;status.textContent=r.ok?'구글 시트 저장 완료: '+r.id:'저장 실패';}).withFailureHandler(e=>{$('submitReport').disabled=false;status.textContent='저장 실패: '+e.message+' (재시도 또는 CSV 저장)';}).saveReport(p);
+ const form=document.createElement('form');
+ form.method='POST'; form.action='https://script.google.com/macros/s/AKfycbxh-3jR-livmKCV5VcyvnBZyMnwJUGZEfFRaGheAbVI_vhYcecQh0PI342a4wrjD-MKVg/exec'; form.target='_blank';
+ const field=document.createElement('input'); field.type='hidden'; field.name='payload'; field.value=JSON.stringify(p); form.appendChild(field);
+ document.body.appendChild(form); form.submit(); form.remove();
+ status.textContent='제출 요청을 보냈습니다. 새 탭에서 저장 및 채점 결과를 확인하세요. 실패하면 다시 제출하거나 CSV를 저장하세요.';
 }
 $('submitReport').onclick=cloudSave;
 </script></html>
