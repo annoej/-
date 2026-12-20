@@ -8,7 +8,7 @@ function cloudSave(){
  const p={student:$('student').value.trim(),name:$('name').value.trim(),records:records.map(r=>r.slice()),hypothesis:$('hypothesis').value,notes:$('notes').value,limits:$('limits').value,followup:$('followup').value};
  const snapshot=JSON.stringify(p);if(snapshot!==lastPayload){submissionId=crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);lastPayload=snapshot;}p.id=submissionId;
  const form=document.createElement('form');
- form.method='POST'; form.action='https://script.google.com/macros/s/AKfycbxh-3jR-livmKCV5VcyvnBZyMnwJUGZEfFRaGheAbVI_vhYcecQh0PI342a4wrjD-MKVg/exec'; form.target='_blank';
+ form.method='POST'; form.action='https://script.google.com/macros/s/AKfycbypMMLsGtLEauAL3ZbDm0_9-doU_NIdSiyEGiNLFbhpfDjBhSn3JdgehVou-QHcJJgTBA/exec'; form.target='_blank';
  const field=document.createElement('input'); field.type='hidden'; field.name='payload'; field.value=JSON.stringify(p); form.appendChild(field);
  document.body.appendChild(form); form.submit(); form.remove();
  status.textContent='제출 요청을 보냈습니다. 새 탭에서 저장 및 채점 결과를 확인하세요. 실패하면 다시 제출하거나 CSV를 저장하세요.';
