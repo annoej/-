@@ -87,7 +87,7 @@ function renderCrossHistory(){$('crossRecordCount').textContent=crossHistory.len
 function initCross(){['crossType','generation','sampleSize'].forEach(k=>$(k).onchange=crossDraw);$('runCross').onclick=crossRun;$('clearCross').onclick=()=>{crossHistory.length=0;lastCross=null;invalidateServer();crossDraw();renderCrossHistory()};$('crossQuiz').innerHTML=crossQuizQuestions.map(([q,choices],i)=>'<fieldset class="q"><legend>'+(i+1)+'. '+q+'</legend>'+choices.map((v,j)=>'<label><input type="radio" name="cq'+i+'" value="'+j+'">'+v+'</label>').join('')+'<p class="feedback" id="crossFeedback'+i+'"></p></fieldset>').join('');$('crossQuiz').querySelectorAll('input').forEach(e=>e.onchange=()=>{state.cross[+e.name.slice(2)]=+e.value;refresh()});crossDraw();renderCrossHistory()}
 
 const $=id=>document.getElementById(id);
-const DEFAULT_ENDPOINT=''; // 교사가 /exec 주소를 넣으면 학생은 별도 설정 없이 제출할 수 있습니다.
+const DEFAULT_ENDPOINT='https://script.google.com/macros/s/AKfycbwomPwqLOX_9ZwNo-KTxRxiUaVNOcIEQuilehSy7L-dy7C8EMEcYMzK15XPz9sHgDIC/exec'; // 교사가 /exec 주소를 넣으면 학생은 별도 설정 없이 제출할 수 있습니다.
 const state={sex:Array(2).fill(''),mut:Array(4).fill(''),locus:Array(4).fill(''),arms:Array(7).fill(''),copies:Array(4).fill(''),steps:Array(5).fill(''),quiz:Array(4).fill(-1),cross:Array(5).fill(-1)};
 const mutOptions=[['white','흰눈 (white)'],['vestigial','흔적날개 (vestigial)'],['ebony','검은몸 (ebony)'],['sepia','갈색눈 (sepia)']];
 const locusOptions=[['X','X 염색체 · 열성'],['2','2번 염색체 · 열성'],['3','3번 염색체 · 열성'],['dominant','상염색체 · 우성']];
