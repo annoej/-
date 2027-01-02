@@ -48,7 +48,7 @@ function evaluateReport(report,sources,attachments){
 }
 
 'use strict';
-const ENDPOINT='__REPORT_ENDPOINT__', LAB='student-inquiry-report-v1',KEY='student-inquiry-report-v1';
+const ENDPOINT='https://script.google.com/macros/s/AKfycbzsG4CxKsUhGCEBo-o_XNfcBUhBBR7CziA-6b9GaxvzaZuDreO65-00VQui28Z8ZZuk/exec', LAB='student-inquiry-report-v1',KEY='student-inquiry-report-v1';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{let n=Math.random()*16|0;return(c==='x'?n:n&3|8).toString(16)});
 const blankSource=()=>({title:'',detail:'',url:''});
